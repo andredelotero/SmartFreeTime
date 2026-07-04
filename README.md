@@ -54,6 +54,16 @@ src/
 - Guardar para después
 - Edición de perfil
 
+## Fase 2 (implementada)
+
+- Página `/historial` con vistas semanal y mensual
+- Gráficos de actividad diaria y tiempo por categoría
+- Rachas de actividad y de variedad (2+ categorías/día)
+- Dashboard de impacto en inicio
+- Exportación de historial (JSON y CSV)
+- Navegación inferior mobile-first (Inicio, Historial, Guardadas, Perfil)
+- Página dedicada `/guardadas` con inicio de actividades
+
 ## Próximas fases
 
 - PWA completa (service worker, notificaciones)
