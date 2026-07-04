@@ -28,6 +28,8 @@ interface SuggestionCardProps {
   onSave: (suggestion: Suggestion) => void;
   isSaved?: boolean;
   index?: number;
+  matchReason?: string;
+  isPersonalizedPick?: boolean;
 }
 
 export function SuggestionCard({
@@ -36,6 +38,8 @@ export function SuggestionCard({
   onSave,
   isSaved,
   index = 0,
+  matchReason,
+  isPersonalizedPick,
 }: SuggestionCardProps) {
   return (
     <motion.div
@@ -46,12 +50,19 @@ export function SuggestionCard({
       <Card className="border-border/80 overflow-hidden shadow-sm">
         <CardHeader className="space-y-3 pb-3">
           <div className="flex items-start justify-between gap-2">
-            <Badge
-              variant="outline"
-              className={CATEGORY_COLORS[suggestion.category]}
-            >
-              {CATEGORY_LABELS[suggestion.category]}
-            </Badge>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge
+                variant="outline"
+                className={CATEGORY_COLORS[suggestion.category]}
+              >
+                {CATEGORY_LABELS[suggestion.category]}
+              </Badge>
+              {(matchReason || isPersonalizedPick) && (
+                <Badge variant="secondary" className="text-xs">
+                  {matchReason ?? "Recomendado"}
+                </Badge>
+              )}
+            </div>
             <div className="text-muted-foreground flex items-center gap-1 text-xs">
               <Clock className="h-3.5 w-3.5" />
               {suggestion.durationMinutes} min

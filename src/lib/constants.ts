@@ -102,3 +102,5 @@ export const ALL_CATEGORIES: ActivityCategory[] = [
 ];
 
 export const CATEGORY_COOLDOWN_DAYS = 2;
+export const SUGGESTION_COOLDOWN_DAYS = 7;
+export const RECENT_HISTORY_WINDOW = 30;

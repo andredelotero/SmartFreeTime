@@ -64,6 +64,14 @@ src/
 - Navegación inferior mobile-first (Inicio, Historial, Guardadas, Perfil)
 - Página dedicada `/guardadas` con inicio de actividades
 
+## Fase 3 (implementada)
+
+- Motor de preferencias derivado del feedback del usuario
+- Scoring avanzado: categorías favoritas, «Quiero más», penalización por «Demasiado fácil»
+- Cooldown por sugerencia (7 días) y por categoría (2 días)
+- Priorización de variedad según uso reciente y preferencias
+- UI de personalización con badges «Recomendado» e insights
+
 ## Próximas fases
 
 - PWA completa (service worker, notificaciones)

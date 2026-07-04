@@ -5,11 +5,14 @@ import { motion } from "framer-motion";
 import { RefreshCw, Sparkles } from "lucide-react";
 import { SessionConfig } from "@/components/dashboard/session-config";
 import { useApp } from "@/components/providers/app-provider";
+import { PersonalizationHint } from "@/components/suggestions/personalization-hint";
 import { SuggestionCard } from "@/components/suggestions/suggestion-card";
 import { Button } from "@/components/ui/button";
+import { buildPreferenceProfile } from "@/lib/preference-learning";
 import {
   adaptSuggestionDuration,
   generateSuggestions,
+  type RankedSuggestion,
 } from "@/lib/suggestion-engine";
 import type { SessionInput, Suggestion } from "@/types";
 
@@ -19,6 +22,11 @@ interface SuggestionListProps {
 
 export function SuggestionList({ onStartActivity }: SuggestionListProps) {
   const { profile, history, saved, categoryLastUsed, saveForLater } = useApp();
+
+  const preferences = useMemo(
+    () => buildPreferenceProfile(history),
+    [history]
+  );
 
   const defaultSession = useMemo<SessionInput>(
     () => ({
@@ -31,7 +39,7 @@ export function SuggestionList({ onStartActivity }: SuggestionListProps) {
   );
 
   const [session, setSession] = useState<SessionInput>(defaultSession);
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [suggestions, setSuggestions] = useState<RankedSuggestion[]>([]);
   const [hasGenerated, setHasGenerated] = useState(false);
 
   const handleGenerate = () => {
@@ -50,6 +58,8 @@ export function SuggestionList({ onStartActivity }: SuggestionListProps) {
 
   return (
     <div className="space-y-6">
+      <PersonalizationHint preferences={preferences} />
+
       <SessionConfig session={session} onChange={setSession} />
 
       <Button
@@ -84,7 +94,9 @@ export function SuggestionList({ onStartActivity }: SuggestionListProps) {
       {suggestions.length > 0 && (
         <div className="space-y-4">
           <p className="text-muted-foreground text-sm">
-            {suggestions.length} sugerencias variadas para ti
+            {suggestions.length} sugerencias variadas
+            {preferences.totalFeedbackCount > 0 ? " y personalizadas" : ""} para
+            ti
           </p>
           {suggestions.map((suggestion, index) => (
             <SuggestionCard
@@ -92,6 +104,8 @@ export function SuggestionList({ onStartActivity }: SuggestionListProps) {
               suggestion={suggestion}
               index={index}
               isSaved={savedIds.has(suggestion.id)}
+              matchReason={suggestion.matchReason}
+              isPersonalizedPick={suggestion.isPersonalizedPick}
               onStart={onStartActivity}
               onSave={saveForLater}
             />

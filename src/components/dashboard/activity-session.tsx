@@ -34,7 +34,7 @@ export function ActivitySession({
   const handleFeedback = (feedback: FeedbackType) => {
     submitFeedback(activityId, feedback);
     setFeedbackGiven(true);
-    setTimeout(onDone, 800);
+    setTimeout(onDone, 1200);
   };
 
   return (
@@ -101,6 +101,11 @@ export function ActivitySession({
                   Quiero más como esto
                 </Button>
               </div>
+              {feedbackGiven && (
+                <p className="text-primary text-center text-xs">
+                  Gracias — usaremos esto para mejorar tus próximas sugerencias.
+                </p>
+              )}
             </div>
           )}
         </CardContent>
