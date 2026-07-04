@@ -6,10 +6,46 @@ Progressive Web App que convierte tu tiempo libre en actividades significativas 
 
 ## Stack
 
-- Next.js 15+ (App Router) + TypeScript
+- Next.js (App Router) + TypeScript
 - Tailwind CSS + shadcn/ui
 - Framer Motion
-- localStorage (offline-first)
+- Supabase (Postgres + Auth + RLS)
+- `@supabase/ssr` para sesiones con cookies en Next.js
+
+## Configuración de Supabase
+
+### 1. Variables de entorno
+
+Copia `.env.example` a `.env.local`:
+
+```bash
+cp .env.example .env.local
+```
+
+Configura:
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` (o `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`)
+
+### 2. Auth anónimo
+
+En el dashboard de Supabase → **Authentication → Providers**, habilita **Anonymous sign-ins**.
+
+La app crea una sesión anónima automáticamente para asociar los datos del usuario sin registro previo.
+
+### 3. Migración de base de datos
+
+Ejecuta el SQL en `supabase/migrations/20260704200000_initial_schema.sql` desde el SQL Editor de Supabase o con la CLI:
+
+```bash
+supabase db push
+```
+
+Incluye tablas `profiles`, `completed_activities`, `saved_suggestions` con **RLS** por `auth.uid()`.
+
+### 4. Migración desde localStorage
+
+Si tenías datos en localStorage, se migran automáticamente a Supabase en el primer inicio tras configurar las variables.
 
 ## Desarrollo
 
@@ -24,57 +60,39 @@ Abre [http://localhost:3000](http://localhost:3000).
 
 ```
 src/
-├── app/                    # Rutas (dashboard, onboarding, perfil)
+├── app/
+│   ├── actions/            # Server Actions (CRUD Supabase)
+│   └── ...                 # Rutas
 ├── components/
-│   ├── dashboard/          # Dashboard, sesión, configuración
-│   ├── layout/             # Header
-│   ├── onboarding/         # Wizard de 4 pasos
-│   ├── providers/          # Context + localStorage
-│   ├── suggestions/        # Cards y lista de sugerencias
-│   └── ui/                 # shadcn/ui
 ├── data/
-│   └── suggestions.ts      # Banco de sugerencias hardcodeadas
 ├── lib/
-│   ├── constants.ts
-│   ├── storage.ts
-│   └── suggestion-engine.ts
+│   ├── db/                 # Mappers y derivaciones
+│   ├── supabase/           # Clientes browser/server + middleware
+│   └── ...
 └── types/
-    └── index.ts
+supabase/migrations/        # Schema SQL
 ```
 
-## Fase 1 (implementada)
+## Persistencia (Supabase)
 
-- Onboarding completo (intereses, objetivos, preferencias)
-- Motor de sugerencias con reglas + banco de 24 actividades
-- Mezcla obligatoria de 6 categorías
-- Algoritmo de variedad (cooldown por categoría)
-- Persistencia en localStorage
-- Dashboard con estadísticas semanales
-- Feedback post-actividad
-- Guardar para después
-- Edición de perfil
+| Antes (localStorage) | Ahora (Supabase)           |
+|----------------------|----------------------------|
+| `tdc_profile`        | `profiles`                 |
+| `tdc_history`        | `completed_activities`     |
+| `tdc_saved`          | `saved_suggestions`        |
+| `tdc_category_last_used` | Derivado del historial |
 
-## Fase 2 (implementada)
+Las mutaciones usan **Server Actions**; el middleware renueva la sesión con cookies.
 
-- Página `/historial` con vistas semanal y mensual
-- Gráficos de actividad diaria y tiempo por categoría
-- Rachas de actividad y de variedad (2+ categorías/día)
-- Dashboard de impacto en inicio
-- Exportación de historial (JSON y CSV)
-- Navegación inferior mobile-first (Inicio, Historial, Guardadas, Perfil)
-- Página dedicada `/guardadas` con inicio de actividades
+## Fases implementadas
 
-## Fase 3 (implementada)
-
-- Motor de preferencias derivado del feedback del usuario
-- Scoring avanzado: categorías favoritas, «Quiero más», penalización por «Demasiado fácil»
-- Cooldown por sugerencia (7 días) y por categoría (2 días)
-- Priorización de variedad según uso reciente y preferencias
-- UI de personalización con badges «Recomendado» e insights
+- **Fase 1:** Onboarding + motor de sugerencias
+- **Fase 2:** Historial con visualizaciones + exportación
+- **Fase 3:** Feedback inteligente + algoritmo de variedad
+- **Supabase:** Persistencia en nube con RLS (sin localStorage)
 
 ## Próximas fases
 
 - PWA completa (service worker, notificaciones)
-- Historial con visualizaciones
 - Integración IA para sugerencias dinámicas
-- Supabase para sincronización
+- Auth con email / OAuth (upgrade desde anónimo)

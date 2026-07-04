@@ -9,14 +9,24 @@ import {
   useState,
 } from "react";
 import {
-  addToHistory,
-  loadAppState,
-  markCategoryUsed,
-  removeSavedSuggestion,
-  saveProfile,
-  saveSuggestionForLater,
-  updateActivityFeedback,
-} from "@/lib/storage";
+  addActivityAction,
+  ensureAnonymousSessionAction,
+  getAppStateAction,
+  migrateAppStateAction,
+  removeSavedSuggestionAction,
+  saveProfileAction,
+  saveSuggestionAction,
+  updateActivityFeedbackAction,
+} from "@/app/actions/app-data";
+import { deriveCategoryLastUsed } from "@/lib/db/mappers";
+import { createClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import {
+  clearLegacyStorage,
+  hasLegacyMigrationCompleted,
+  markLegacyMigrationCompleted,
+  readLegacyAppState,
+} from "@/lib/migrate-local-storage";
 import type {
   AppState,
   CompletedActivity,
@@ -30,47 +40,120 @@ const EMPTY_STATE: AppState = {
   profile: null,
   history: [],
   saved: [],
-  categoryLastUsed: {
-    productividad: null,
-    aprendizaje: null,
-    fisico: null,
-    creativo: null,
-    descanso: null,
-    social: null,
-  },
+  categoryLastUsed: deriveCategoryLastUsed([]),
 };
 
 interface AppContextValue extends AppState {
   isHydrated: boolean;
+  isSyncing: boolean;
+  syncError: string | null;
   setProfile: (profile: UserProfile) => void;
   completeActivity: (suggestion: Suggestion) => CompletedActivity;
   submitFeedback: (activityId: string, feedback: FeedbackType) => void;
   saveForLater: (suggestion: Suggestion) => void;
   unsaveSuggestion: (id: string) => void;
-  refresh: () => void;
+  refresh: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
+async function ensureSession(): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    const { error } = await supabase.auth.signInAnonymously();
+    if (error) {
+      await ensureAnonymousSessionAction();
+    }
+  }
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AppState>(EMPTY_STATE);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      setState(loadAppState());
-      setIsHydrated(true);
-    });
-    return () => cancelAnimationFrame(frame);
+  const refresh = useCallback(async () => {
+    if (!isSupabaseConfigured()) {
+      setState(EMPTY_STATE);
+      return;
+    }
+
+    setIsSyncing(true);
+    setSyncError(null);
+    try {
+      const nextState = await getAppStateAction();
+      setState(nextState);
+    } catch (error) {
+      setSyncError(
+        error instanceof Error ? error.message : "Error al cargar los datos."
+      );
+    } finally {
+      setIsSyncing(false);
+    }
   }, []);
 
-  const refresh = useCallback(() => {
-    setState(loadAppState());
+  useEffect(() => {
+    let cancelled = false;
+
+    async function bootstrap() {
+      if (!isSupabaseConfigured()) {
+        if (!cancelled) {
+          setSyncError(
+            "Configura NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY."
+          );
+          setIsHydrated(true);
+        }
+        return;
+      }
+
+      try {
+        await ensureSession();
+
+        if (!hasLegacyMigrationCompleted()) {
+          const legacy = readLegacyAppState();
+          if (legacy) {
+            await migrateAppStateAction(legacy);
+            clearLegacyStorage();
+          }
+          markLegacyMigrationCompleted();
+        }
+
+        const nextState = await getAppStateAction();
+        if (!cancelled) {
+          setState(nextState);
+          setIsHydrated(true);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setSyncError(
+            error instanceof Error ? error.message : "Error al inicializar."
+          );
+          setIsHydrated(true);
+        }
+      }
+    }
+
+    void bootstrap();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const setProfile = useCallback((profile: UserProfile) => {
-    saveProfile(profile);
     setState((prev) => ({ ...prev, profile }));
+    void saveProfileAction(profile).catch((error) => {
+      setSyncError(
+        error instanceof Error ? error.message : "Error al guardar el perfil."
+      );
+    });
   }, []);
 
   const completeActivity = useCallback((suggestion: Suggestion) => {
@@ -82,28 +165,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       durationMinutes: suggestion.durationMinutes,
       completedAt: new Date().toISOString(),
     };
-    addToHistory(activity);
-    markCategoryUsed(suggestion.category);
+
     setState((prev) => ({
       ...prev,
       history: [activity, ...prev.history],
       categoryLastUsed: {
         ...prev.categoryLastUsed,
-        [suggestion.category]: new Date().toISOString(),
+        [suggestion.category]: activity.completedAt,
       },
     }));
+
+    void addActivityAction(activity).catch((error) => {
+      setSyncError(
+        error instanceof Error ? error.message : "Error al guardar la actividad."
+      );
+    });
+
     return activity;
   }, []);
 
   const submitFeedback = useCallback(
     (activityId: string, feedback: FeedbackType) => {
-      updateActivityFeedback(activityId, feedback);
       setState((prev) => ({
         ...prev,
         history: prev.history.map((item) =>
           item.id === activityId ? { ...item, feedback } : item
         ),
       }));
+
+      void updateActivityFeedbackAction(activityId, feedback).catch((error) => {
+        setSyncError(
+          error instanceof Error ? error.message : "Error al guardar el feedback."
+        );
+      });
     },
     []
   );
@@ -113,25 +207,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ...suggestion,
       savedAt: new Date().toISOString(),
     };
-    saveSuggestionForLater(saved);
+
     setState((prev) => ({
       ...prev,
       saved: [saved, ...prev.saved.filter((s) => s.id !== suggestion.id)],
     }));
+
+    void saveSuggestionAction(saved).catch((error) => {
+      setSyncError(
+        error instanceof Error
+          ? error.message
+          : "Error al guardar la sugerencia."
+      );
+    });
   }, []);
 
   const unsaveSuggestion = useCallback((id: string) => {
-    removeSavedSuggestion(id);
     setState((prev) => ({
       ...prev,
       saved: prev.saved.filter((s) => s.id !== id),
     }));
+
+    void removeSavedSuggestionAction(id).catch((error) => {
+      setSyncError(
+        error instanceof Error
+          ? error.message
+          : "Error al eliminar la sugerencia."
+      );
+    });
   }, []);
 
   const value = useMemo(
     () => ({
       ...state,
       isHydrated,
+      isSyncing,
+      syncError,
       setProfile,
       completeActivity,
       submitFeedback,
@@ -142,6 +253,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [
       state,
       isHydrated,
+      isSyncing,
+      syncError,
       setProfile,
       completeActivity,
       submitFeedback,
