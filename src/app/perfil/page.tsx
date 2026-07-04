@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/layout/app-header";
+import { AppShell } from "@/components/layout/app-shell";
 import { useApp } from "@/components/providers/app-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +16,7 @@ import {
 } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type { ActivityContext, BlockDuration } from "@/types";
+import { useState } from "react";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -31,6 +33,12 @@ export default function ProfilePage() {
   );
   const [typicalBlockDuration, setTypicalBlockDuration] =
     useState<BlockDuration>(profile?.typicalBlockDuration ?? 60);
+
+  useEffect(() => {
+    if (isHydrated && !profile?.onboardingCompleted) {
+      router.replace("/onboarding");
+    }
+  }, [isHydrated, profile, router]);
 
   if (!isHydrated || !profile) {
     return (
@@ -69,9 +77,9 @@ export default function ProfilePage() {
   };
 
   return (
-    <>
+    <AppShell>
       <AppHeader userName={profile.name} showSettings={false} />
-      <div className="mx-auto w-full max-w-lg space-y-6 px-4 py-6 pb-12">
+      <div className="mx-auto w-full max-w-lg space-y-6 px-4 py-6">
         <div>
           <h1 className="text-2xl font-semibold">Tu perfil</h1>
           <p className="text-muted-foreground text-sm">
@@ -183,7 +191,7 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <div className="flex gap-3">
+        <div className="flex gap-3 pb-4">
           <Button variant="outline" className="flex-1" onClick={() => router.push("/")}>
             Cancelar
           </Button>
@@ -192,6 +200,6 @@ export default function ProfilePage() {
           </Button>
         </div>
       </div>
-    </>
+    </AppShell>
   );
 }

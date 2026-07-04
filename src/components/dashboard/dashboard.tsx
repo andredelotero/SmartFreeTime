@@ -1,50 +1,27 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
-import { Bookmark, History } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { ActivitySession } from "@/components/dashboard/activity-session";
+import { ImpactSummary } from "@/components/history/impact-summary";
 import { useApp } from "@/components/providers/app-provider";
 import { SuggestionList } from "@/components/suggestions/suggestion-list";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { APP_TAGLINE, CATEGORY_LABELS } from "@/lib/constants";
+import { buttonVariants } from "@/components/ui/button";
+import { getHistorySummary } from "@/lib/history-analytics";
+import { cn } from "@/lib/utils";
 import type { Suggestion } from "@/types";
 
-function getWeekMinutes(history: { durationMinutes: number; completedAt: string }[]) {
-  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  return history
-    .filter((h) => new Date(h.completedAt).getTime() >= weekAgo)
-    .reduce((sum, h) => sum + h.durationMinutes, 0);
-}
-
-function getUniqueCategoriesThisWeek(
-  history: { category: string; completedAt: string }[]
-) {
-  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  return new Set(
-    history
-      .filter((h) => new Date(h.completedAt).getTime() >= weekAgo)
-      .map((h) => h.category)
-  ).size;
-}
-
 export function Dashboard() {
-  const { profile, history, saved, completeActivity } = useApp();
+  const { profile, history, completeActivity } = useApp();
   const [activeSuggestion, setActiveSuggestion] = useState<Suggestion | null>(
     null
   );
   const [activeActivityId, setActiveActivityId] = useState<string | null>(null);
 
-  const weekMinutes = useMemo(() => getWeekMinutes(history), [history]);
-  const varietyCount = useMemo(
-    () => getUniqueCategoriesThisWeek(history),
+  const weekSummary = useMemo(
+    () => getHistorySummary(history, "week"),
     [history]
   );
 
@@ -68,34 +45,13 @@ export function Dashboard() {
         animate={{ opacity: 1, y: 0 }}
         className="space-y-1"
       >
-        <h1 className="text-2xl font-semibold">
-          Hola, {profile.name} 👋
-        </h1>
-        <p className="text-muted-foreground text-sm">{APP_TAGLINE}</p>
+        <h1 className="text-2xl font-semibold">Hola, {profile.name} 👋</h1>
+        <p className="text-muted-foreground text-sm">
+          ¿Qué harás con tu tiempo libre hoy?
+        </p>
       </motion.div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Card className="shadow-sm">
-          <CardHeader className="pb-2">
-            <CardDescription>Esta semana</CardDescription>
-            <CardTitle className="text-2xl">
-              {Math.round(weekMinutes / 60 * 10) / 10}h
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-muted-foreground text-xs">
-            de tiempo de calidad
-          </CardContent>
-        </Card>
-        <Card className="shadow-sm">
-          <CardHeader className="pb-2">
-            <CardDescription>Variedad</CardDescription>
-            <CardTitle className="text-2xl">{varietyCount}/6</CardTitle>
-          </CardHeader>
-          <CardContent className="text-muted-foreground text-xs">
-            categorías esta semana
-          </CardContent>
-        </Card>
-      </div>
+      <ImpactSummary summary={weekSummary} />
 
       {activeSuggestion && activeActivityId ? (
         <ActivitySession
@@ -108,57 +64,18 @@ export function Dashboard() {
         <SuggestionList onStartActivity={handleStart} />
       )}
 
-      {saved.length > 0 && !activeSuggestion && (
-        <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Bookmark className="text-muted-foreground h-4 w-4" />
-            <h2 className="font-medium">Guardadas para después</h2>
-          </div>
-          <div className="space-y-2">
-            {saved.slice(0, 3).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleStart(item)}
-                className="bg-card hover:bg-muted/50 w-full rounded-xl border p-3 text-left transition-colors"
-              >
-                <p className="text-sm font-medium">{item.title}</p>
-                <Badge variant="secondary" className="mt-1 text-xs">
-                  {CATEGORY_LABELS[item.category]}
-                </Badge>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       {history.length > 0 && !activeSuggestion && (
-        <div className="space-y-3 pb-8">
-          <div className="flex items-center gap-2">
-            <History className="text-muted-foreground h-4 w-4" />
-            <h2 className="font-medium">Actividad reciente</h2>
-          </div>
-          <div className="space-y-2">
-            {history.slice(0, 5).map((item) => (
-              <div
-                key={item.id}
-                className="bg-card flex items-center justify-between rounded-xl border p-3"
-              >
-                <div>
-                  <p className="text-sm font-medium">{item.title}</p>
-                  <p className="text-muted-foreground text-xs">
-                    {new Date(item.completedAt).toLocaleDateString("es-ES", {
-                      day: "numeric",
-                      month: "short",
-                    })}
-                  </p>
-                </div>
-                <Badge variant="outline" className="text-xs">
-                  {CATEGORY_LABELS[item.category]}
-                </Badge>
-              </div>
-            ))}
-          </div>
+        <div className="pb-2 text-center">
+          <Link
+            href="/historial"
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "sm" }),
+              "gap-2"
+            )}
+          >
+            Ver historial completo
+            <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
       )}
     </div>

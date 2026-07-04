@@ -33,6 +33,15 @@ export const CATEGORY_COLORS: Record<ActivityCategory, string> = {
   social: "bg-rose-100 text-rose-800 border-rose-200",
 };
 
+export const CATEGORY_CHART_COLORS: Record<ActivityCategory, string> = {
+  productividad: "#3b82f6",
+  aprendizaje: "#8b5cf6",
+  fisico: "#10b981",
+  creativo: "#f59e0b",
+  descanso: "#14b8a6",
+  social: "#f43f5e",
+};
+
 export const INTEREST_OPTIONS = [
   "Programación",
   "Lectura",

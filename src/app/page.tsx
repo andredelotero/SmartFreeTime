@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Dashboard } from "@/components/dashboard/dashboard";
 import { AppHeader } from "@/components/layout/app-header";
+import { AppShell } from "@/components/layout/app-shell";
 import { useApp } from "@/components/providers/app-provider";
 
 export default function HomePage() {
@@ -29,11 +30,11 @@ export default function HomePage() {
   }
 
   return (
-    <>
+    <AppShell>
       <AppHeader userName={profile.name} />
       <main>
         <Dashboard />
       </main>
-    </>
+    </AppShell>
   );
 }
