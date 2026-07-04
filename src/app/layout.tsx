@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans } from "next/font/google";
 import { AppProvider } from "@/components/providers/app-provider";
+import { SyncStatus } from "@/components/layout/sync-status";
 import { APP_NAME, APP_TAGLINE } from "@/lib/constants";
 import "./globals.css";
 
@@ -36,7 +37,10 @@ export default function RootLayout({
   return (
     <html lang="es" className={`${dmSans.variable} h-full antialiased`}>
       <body className="bg-background min-h-full font-sans">
-        <AppProvider>{children}</AppProvider>
+        <AppProvider>
+          <SyncStatus />
+          {children}
+        </AppProvider>
       </body>
     </html>
   );
